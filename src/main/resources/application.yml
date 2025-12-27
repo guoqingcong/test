@@ -1,0 +1,74 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://47.120.53.233:3306/musicPlatform_db?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: music_admin
+    password: yuanshuo1. # 数据库密码
+
+  data:
+    redis:
+      host: 47.120.53.233
+      port: 6379
+      database: 0
+      password: yuanshuo1.
+      timeout: 3000ms
+
+  servlet:
+    multipart:
+      max-file-size: 150MB
+      max-request-size: 150MB
+
+  # 邮件配置 (以QQ邮箱为例，其他邮箱类似)
+  mail:
+    host: smtp.qq.com             # SMTP服务器地址
+    port: 465                     # SSL端口通常是465
+    username: 2067231726@qq.com   # 发件人邮箱
+    password: hqznxjxfqlhxbjag      # 邮箱授权码 (不是登录密码！)
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            enable: true          # 开启SSL
+          socketFactory:
+            port: 465
+            class: javax.net.ssl.SSLSocketFactory
+
+# 短信配置 (互亿无线)
+sms:
+  url: "https://106.ihuyi.com/webservice/sms.php?method=Submit" # API地址
+  account: "C52872032"             # 账号
+  password: "0b66636d3d8f79ab5af282a34f097e2f"   # 密码
+
+
+# 添加 JWT 相关配置
+jwt:
+  # 使用一个长且复杂的随机字符串作为密钥，至少 32 个字符
+  secret: "8ox)-)CUvz%}3sL2vaBsrzjbqCs7D.Wk"
+  #配置 token 的过期时间
+  expiration: 86400000 # 单位是毫秒，这里是 24 小时
+
+
+# 🔥 新增：远程文件服务器配置
+remote:
+  upload:
+    host: 47.120.53.233
+    port: 22
+    user: root            # 建议创建一个专门的非root用户，这里为了演示用root
+    password: "Music1314"
+    # 服务器上的存储绝对路径 (对应 Nginx 的 alias)
+    base-path: /data/music_platform/uploads/
+    # 访问文件的前缀 (对应 Nginx 的 location)
+    access-url: http://47.120.53.233:9002/files/
+
+# 自定义配置 - 开发密钥
+dev:
+  secret: dev666
