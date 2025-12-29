@@ -36,11 +36,14 @@ public class AdminReportController {
     public Result<String> handleReport(
             @PathVariable Long id,
             @RequestParam Integer status,
-            @RequestParam String remark
+            @RequestParam(required = false) String remark
     ) {
-        // 这里在实际业务中，如果 status=1，可能需要自动调用 songService.removeById(targetId)
-        // 为了解耦，陈建国可以先标记为“已处理”，然后手动去歌曲管理页下架
-        reportService.handleReport(id, status, remark);
-        return Result.success("处理完成");
+        // 参数合法性校验
+        if (status != 1 && status != 2) {
+            return Result.error("非法的处理状态");
+        }
+
+        boolean success = reportService.handleReport(id, status, remark);
+        return success ? Result.success("处理完成，违规内容已下架") : Result.error("处理失败");
     }
 }

@@ -3,10 +3,12 @@ package com.example.demo.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.example.demo.entity.User;
-import com.example.demo.service.dto.UserQueryDTO;
+import com.example.demo.service.dto.*;
+import com.example.demo.utils.Result;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.List;
 
 public interface UserService extends IService<User> {
 
@@ -29,4 +31,16 @@ public interface UserService extends IService<User> {
      * 导出用户列表
      */
     void exportUsers(HttpServletResponse response) throws IOException;
+
+    UserHomeVO getUserHomeData(Long userId);
+
+    List<SongRankVO> getUserListenRank(Long userId, String type);
+
+    UserLevelVO getUserLevelInfo(Long userId);
+
+    Result<String> updateProfile(User user, Long uid);
+
+    Result<String> updatePassword(UpdatePasswordDTO dto, Long uid);
+
+    Result<String> bindInfo(BindDTO dto, Long uid);
 }

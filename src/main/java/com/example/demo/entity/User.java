@@ -14,6 +14,7 @@ public class User {
 
     // 核心显示字段
     private String nickname;
+    private Integer listenCount;
     private String username;
 
     // 账号

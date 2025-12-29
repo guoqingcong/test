@@ -15,13 +15,13 @@ public class ClientPlayerController {
 
     // 拉取云端队列
     @GetMapping("/sync")
-    public Result<PlayQueue> getQueue(@RequestAttribute("uid") Long uid) {
+    public Result<PlayQueue> getQueue(@RequestAttribute(name = "uid", required = false) Long uid) {
         return Result.success(playerService.getQueue(uid));
     }
 
     // 上传同步队列
     @PostMapping("/sync")
-    public Result<String> syncQueue(@RequestBody PlayQueue dto, @RequestAttribute("uid") Long uid) {
+    public Result<String> syncQueue(@RequestBody PlayQueue dto, @RequestAttribute(name = "uid", required = false) Long uid) {
         playerService.syncQueue(uid, dto.getQueueData(), dto.getCurrentId());
         return Result.success("同步成功");
     }

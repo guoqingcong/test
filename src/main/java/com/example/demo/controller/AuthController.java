@@ -67,7 +67,7 @@ public class AuthController {
      * 获取当前登录用户信息 (需携带 Token)
      */
     @GetMapping("/info")
-    public Result<User> getUserInfo(@RequestAttribute("uid") Long uid) {
+    public Result<User> getUserInfo(@RequestAttribute(value = "uid",required = false) Long uid) {
         // 1. 根据拦截器解析的 uid 查询用户
         User user = userService.getById(uid);
 

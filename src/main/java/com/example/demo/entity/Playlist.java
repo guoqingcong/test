@@ -71,5 +71,17 @@ public class Playlist implements Serializable {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private Map<String, List<String>> tags;
 
+    /**
+     * 是否公开 (1:公开, 0:私有)
+     * 对应数据库的 tinyint(1)
+     */
+    @TableField("is_public")
+    private Integer isPublic;
+
+    @TableField(exist = false)
+    private String userName;
+
+
+
 
 }

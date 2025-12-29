@@ -18,7 +18,7 @@ public class Report {
 
     private String reporterName; // 举报人昵称（数据库字段reporter_name）
 
-    private Long targetId; // 被举报对象ID（数据库字段target_id）
+    private String targetId; // 被举报对象ID（数据库字段target_id）
 
     private Integer type; // 举报类型：0-歌曲，1-用户，2-评论（数据库字段type）
 

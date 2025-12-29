@@ -22,4 +22,19 @@ public class SongExcelVO {
 
     @ExcelProperty("歌词路径") // 填写本地 .lrc 文件路径
     private String lyricsPath;
+
+    @ExcelProperty("语种")
+    private String language;
+
+    @ExcelProperty("风格")
+    private String style;
+
+    @ExcelProperty("场景")
+    private String scene;
+
+    @ExcelProperty("情感")
+    private String emotion;
+
+    @ExcelProperty("主题")
+    private String theme;
 }

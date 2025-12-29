@@ -11,7 +11,8 @@ public enum AuthScene {
     // 定义三个枚举常量：场景码, 描述
     REGISTER("register", "注册账号"),
     LOGIN("login", "登录验证"),
-    RESET_PASSWORD("reset", "重置密码");
+    RESET_PASSWORD("reset", "重置密码"),
+    BIND("bind", "账号绑定");
 
     private final String code; // 存入 Redis Key 的标识 (如 auth:code:register:...)
     private final String desc; // 描述信息 (仅用于记录或日志)

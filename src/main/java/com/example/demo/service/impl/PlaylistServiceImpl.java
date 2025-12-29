@@ -4,13 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.example.demo.dao.PlaylistCollectionMapper;
 import com.example.demo.dao.PlaylistMapper;
 import com.example.demo.dao.PlaylistSongMapper;
-import com.example.demo.entity.Playlist;
-import com.example.demo.entity.PlaylistSong;
-import com.example.demo.entity.Song;
+import com.example.demo.entity.*;
 import com.example.demo.service.PlaylistService;
 import com.example.demo.service.SongService;
+import com.example.demo.service.UserService;
+import com.example.demo.utils.Result;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class PlaylistServiceImpl extends ServiceImpl<PlaylistMapper, Playlist> i
     private StringRedisTemplate redisTemplate;
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserService userService;
 
     // 1. 获取我的歌单列表
     @Override
@@ -115,15 +119,25 @@ public class PlaylistServiceImpl extends ServiceImpl<PlaylistMapper, Playlist> i
 
 
     @Override
-    public Map<String, Object> getPlaylistDetail(Long playlistId) {
+    public Map<String, Object> getPlaylistDetail(Long playlistId, Long currentUid) {
         // 1. 查歌单本体
         Playlist playlist = this.getById(playlistId);
         if (playlist == null) {
             throw new RuntimeException("歌单不存在");
         }
 
-        // 2. 查关联的歌曲 ID 列表 (按 sort_order 排序)
-        // SELECT song_id FROM music_playlist_song WHERE playlist_id = ? ORDER BY sort_order ASC
+        String userName = null; // 初始化用户名
+        Long userId = playlist.getUserId(); // 获取歌单关联的用户ID
+        if (userId != null) { // 先判断 userId 不为空，避免无效查询
+            User user = userService.getById(userId);
+            if (user != null) { // 判断用户是否存在，避免空指针
+                userName = user.getNickname(); // 获取用户名
+                // 可选：直接将 userName 存入 Playlist 对象（前端可通过 playlist.userName 获取，更友好）
+                playlist.setUserName(userName);
+            }
+        }
+
+        // 2. 查关联的歌曲 ID 列表 (保持你原有的逻辑)
         List<Object> songIdsObj = playlistSongMapper.selectObjs(
                 new QueryWrapper<PlaylistSong>()
                         .select("song_id")
@@ -136,18 +150,26 @@ public class PlaylistServiceImpl extends ServiceImpl<PlaylistMapper, Playlist> i
             List<Long> songIds = songIdsObj.stream()
                     .map(id -> Long.valueOf(id.toString()))
                     .collect(Collectors.toList());
-
-            // 3. 批量查歌曲详情
             songs = songService.listByIds(songIds);
-
-            // 4. (可选) 这里应该填充一下 songs 里的 artistName 列表，逻辑同 querySongs
-            // 或者简单点，依赖 MyBatis 的 TypeHandler 自动转 JSON
         }
 
-        // 5. 组装结果
+        // 3. 🔥 核心修改：判断当前用户是否收藏该歌单
+        boolean isCollected = false;
+        if (currentUid != null) {
+            // 查询收藏表是否存在对应的记录
+            Long count = playlistCollectionMapper.selectCount(
+                    new QueryWrapper<PlaylistCollection>()
+                            .eq("playlist_id", playlistId)
+                            .eq("user_id", currentUid)
+            );
+            isCollected = count > 0;
+        }
+
+        // 4. 组装结果
         Map<String, Object> result = new HashMap<>();
         result.put("playlist", playlist);
         result.put("songs", songs);
+        result.put("isCollected", isCollected); // 🔥 将收藏状态放入 Map 返回给前端
 
         return result;
     }
@@ -404,4 +426,53 @@ public class PlaylistServiceImpl extends ServiceImpl<PlaylistMapper, Playlist> i
         return this.list(query);
     }
 
+
+    @Autowired
+    private PlaylistMapper playlistMapper;
+    @Autowired
+    private PlaylistCollectionMapper playlistCollectionMapper;
+
+    @Transactional
+    @Override
+    public Result<String> collectPlaylist(Long playlistId, Long uid) {
+        // 1. 查询歌单是否存在
+        Playlist playlist = playlistMapper.selectById(playlistId);
+        if (playlist == null) {
+            return Result.error("歌单不存在");
+        }
+
+        // 2. 规则校验：不允许收藏自己创建的歌单
+        if (playlist.getUserId().equals(uid)) {
+            return Result.error("不能收藏自己创建的歌单");
+        }
+
+        // 3. 规则校验：只能收藏公共歌单 (假设 1为公共，0为私有)
+        // 如果你的数据库里没这个字段，建议加一个 is_public
+        if (playlist.getIsPublic() != 1) {
+            return Result.error("私有歌单不可收藏");
+        }
+
+        // 4. 判断是否已经收藏
+        QueryWrapper<PlaylistCollection> qw = new QueryWrapper<>();
+        qw.eq("user_id", uid).eq("playlist_id", playlistId);
+        PlaylistCollection exist = playlistCollectionMapper.selectOne(qw);
+
+        if (exist != null) {
+            // 如果已收藏，则执行“取消收藏”
+            playlistCollectionMapper.delete(qw);
+            return Result.success("已取消收藏");
+        } else {
+            // 如果未收藏，则执行“添加收藏”
+            PlaylistCollection collection = new PlaylistCollection();
+            collection.setUserId(uid);
+            collection.setPlaylistId(playlistId);
+            playlistCollectionMapper.insert(collection);
+            return Result.success("收藏成功");
+        }
+    }
+
+    @Override
+    public List<Playlist> getCollectedPlaylists(Long userId) {
+        return playlistMapper.selectCollectedPlaylists(userId);
+    }
 }

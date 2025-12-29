@@ -4,6 +4,7 @@ import cn.hutool.core.io.FileUtil;
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.demo.dao.*;
@@ -12,10 +13,9 @@ import com.example.demo.service.AlbumService;
 import com.example.demo.service.ArtistService;
 import com.example.demo.service.FileService;
 import com.example.demo.service.SongService;
-import com.example.demo.service.dto.FileUploadResult;
-import com.example.demo.service.dto.RankListVO;
-import com.example.demo.service.dto.SongExcelVO;
-import com.example.demo.service.dto.SongQueryDTO;
+import com.example.demo.service.dto.*;
+import com.example.demo.utils.AudioUtil;
+import com.example.demo.utils.DropDownWriteHandler;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -69,6 +69,15 @@ public class SongServiceImpl extends ServiceImpl<SongMapper, Song> implements So
 
     @Autowired
     private AlbumSongMapper albumSongMapper; // 注入中间表 Mapper
+
+    @Autowired
+    private ListenLogMapper listenLogMapper; // 🔥 注入此 Mapper 解决“无法解析符号”问题
+
+    @Autowired
+    private UserSongStatsMapper userSongStatsMapper;
+
+    @Autowired
+    private UserMapper userMapper;
 
 
     /**
@@ -846,23 +855,30 @@ public void importSongs(MultipartFile file) throws IOException {
 
     @Override
     public void downloadTemplate(HttpServletResponse response) throws IOException {
-        // 1. 设置响应头
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         String fileName = URLEncoder.encode("歌曲导入模板", "UTF-8").replaceAll("\\+", "%20");
         response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
 
-        // 2. 创建示例数据 (指导用户怎么填)
-        SongExcelVO example = new SongExcelVO();
-        example.setTitle("示例：七里香");
-        example.setArtistName("周杰伦");
-        example.setAlbumName("七里香");
-        example.setUrl("D:\\Music\\qilixiang.mp3");
-        example.setCover("D:\\Images\\cover.jpg");
-        example.setLyricsPath("D:\\Lyrics\\qilixiang.lrc");
+        // 1. 定义下拉选项 (对应 SongExcelVO 的列索引，从0开始)
+        Map<Integer, String[]> dropDownData = new HashMap<>();
+        dropDownData.put(6, new String[]{"华语", "欧美", "日语", "韩语", "粤语"});
+        dropDownData.put(7, new String[]{"流行", "摇滚", "民谣", "电子", "舞曲", "说唱", "轻音乐", "爵士", "乡村", "R&B/Soul", "古典", "民族", "英伦", "金属", "朋克", "蓝调", "雷鬼", "世界音乐", "拉丁", "New Age", "古风", "后摇", "Bossa Nova"});
+        dropDownData.put(8, new String[]{"清晨", "夜晚", "学习", "工作", "午休", "下午茶", "地铁", "驾车", "运动", "旅行", "散步", "酒吧"});
+        dropDownData.put(9, new String[]{"怀旧", "清新", "浪漫", "伤感", "治愈", "放松", "孤独", "感动", "兴奋", "快乐", "安静", "思念"});
+        dropDownData.put(10, new String[]{"综艺", "影视原声", "ACG", "儿童", "校园", "游戏", "70后", "80后", "90后", "网络歌曲", "KTV", "经典", "翻唱", "吉他", "钢琴", "器乐", "榜单", "00后"});
 
-        // 3. 写入流
+        // 2. 创建示例数据
+        SongExcelVO example = new SongExcelVO();
+        example.setTitle("示例：晴天");
+        example.setArtistName("周杰伦");
+        example.setAlbumName("叶惠美");
+        example.setLanguage("华语"); // 示例中填入默认值
+        example.setStyle("流行");
+
+        // 3. 写入流并注册拦截器
         EasyExcel.write(response.getOutputStream(), SongExcelVO.class)
+                .registerWriteHandler(new DropDownWriteHandler(dropDownData)) // 注册下拉处理器
                 .sheet("歌曲导入模板")
                 .doWrite(Collections.singletonList(example));
     }
@@ -909,9 +925,55 @@ public void importSongs(MultipartFile file) throws IOException {
                     song.setTitle(vo.getTitle());
                     song.setStatus(1); // 默认发布状态
 
+                    // ========== 处理标签信息 (严格对应 JSON 格式) ==========
+// 1. 初始化完整结构的 Map，确保所有 Key 都存在
+                    Map<String, List<String>> tagsMap = new LinkedHashMap<>();
+                    tagsMap.put("语种", new ArrayList<>());
+                    tagsMap.put("风格", new ArrayList<>());
+                    tagsMap.put("场景", new ArrayList<>());
+                    tagsMap.put("情感", new ArrayList<>());
+                    tagsMap.put("主题", new ArrayList<>());
+
+// 2. 填充数据 (根据 Excel 内容，每个分类只取一个值)
+                    if (StringUtils.hasText(vo.getLanguage())) {
+                        tagsMap.get("语种").add(vo.getLanguage().trim());
+                    }
+                    if (StringUtils.hasText(vo.getStyle())) {
+                        tagsMap.get("风格").add(vo.getStyle().trim());
+                    }
+                    if (StringUtils.hasText(vo.getScene())) {
+                        tagsMap.get("场景").add(vo.getScene().trim());
+                    }
+                    if (StringUtils.hasText(vo.getEmotion())) {
+                        tagsMap.get("情感").add(vo.getEmotion().trim());
+                    }
+                    if (StringUtils.hasText(vo.getTheme())) {
+                        tagsMap.get("主题").add(vo.getTheme().trim());
+                    }
+
+// 3. 赋值给实体
+                    song.setTags(tagsMap);
+
+
+
                     // 文件夹命名规则：歌手为空则"群星"，专辑为空则"single"
                     String folderArtist = StringUtils.hasText(vo.getArtistName()) ? vo.getArtistName() : "群星";
                     String folderAlbum = StringUtils.hasText(vo.getAlbumName()) ? vo.getAlbumName() : "single";
+
+                    // 自动读取时长 (新增)
+                    // 在循环内部
+                    String filePath = vo.getUrl();
+                    if (StringUtils.hasText(filePath)) {
+                        File localFile = new File(filePath);
+                        if (localFile.exists()) {
+                            // 使用新的 JAVE2 工具类读取
+                            Integer duration = AudioUtil.getDuration(localFile);
+                            song.setDuration(duration);
+                            System.out.println("⏱️ 自动读取时长成功：" + duration + "秒 -> " + vo.getTitle());
+                        } else {
+                            System.err.println("⚠️ 文件不存在，无法读取时长: " + filePath);
+                        }
+                    }
 
                     // ========== 处理歌曲文件（本地路径转Web URL） ==========
                     FileUploadResult songResult = fileService.importLocalFile(
@@ -932,7 +994,7 @@ public void importSongs(MultipartFile file) throws IOException {
                         continue;
                     }
                     song.setUrl(songResult.getUrl());
-                    song.setDuration(songResult.getDuration());
+//                    song.setDuration(songResult.getDuration());
 
                     // ========== 处理封面文件（动态命名） ==========
                     if (StringUtils.hasText(vo.getCover())) {
@@ -1514,6 +1576,19 @@ public void importSongs(MultipartFile file) throws IOException {
 
         // 3. 设置防刷锁
         redisTemplate.opsForValue().set(lockKey, "1", 60, TimeUnit.SECONDS);
+
+        // 2. 写入全量流水 (用于足迹查询)
+        listenLogMapper.insert(new ListenLog(userId, songId, ip));
+
+        // 3. 更新个人听歌排行汇总表 (支撑 UserHomeVO)
+        if (userId != null) {
+            userSongStatsMapper.upsertStats(userId, songId);
+            // 4. 🔥 关键修复：累加用户表的累计听歌总数
+            // 使用 MyBatis-Plus 的 UpdateWrapper 实现原子自增
+            userMapper.update(null, new UpdateWrapper<User>()
+                    .setSql("listen_count = listen_count + 1")
+                    .eq("id", userId));
+        }
     }
 
 }

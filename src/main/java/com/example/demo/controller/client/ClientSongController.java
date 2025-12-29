@@ -7,6 +7,7 @@ import com.example.demo.service.UserService;
 import com.example.demo.service.dto.RankListVO;
 import com.example.demo.utils.Result;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.commons.compress.archivers.ar.ArArchiveEntry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,9 @@ public class ClientSongController {
     ) {
         // 🔥 使用工具方法获取真实 IP (兼容 Nginx/代理)
         String ip = getIpAddress(request);
+
+//        System.out.println("Controller最终收到的uid: " + uid);
+
 
         // 调用 Service
         songService.incrementSongPlayCount(id, uid, ip);

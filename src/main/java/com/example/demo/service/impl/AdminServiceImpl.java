@@ -6,7 +6,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.demo.config.JwtConfig;
 import com.example.demo.dao.AdminMapper;
+import com.example.demo.dao.ReportMapper;
+import com.example.demo.dao.SongMapper;
+import com.example.demo.dao.UserMapper;
 import com.example.demo.entity.Admin;
+import com.example.demo.entity.Report;
 import com.example.demo.entity.Song;
 import com.example.demo.service.AdminService;
 import com.example.demo.service.SongService;
@@ -19,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -33,6 +38,13 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
     @Autowired
     private SongService songService;
 
+    @Autowired
+    private UserMapper userMapper;
+    @Autowired
+    private SongMapper songMapper;
+    @Autowired
+    private ReportMapper reportMapper;
+
     // 注入 application.yml 中的 dev.secret 配置
     @Value("${dev.secret}")
     private String devSecret;
@@ -40,9 +52,21 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
     @Override
     public Map<String, Object> getDashboardStats() {
         Map<String, Object> stats = new HashMap<>();
-        stats.put("totalUser", userService.count());
-        stats.put("totalSong", songService.count());
-        stats.put("pendingAudit", songService.count(new QueryWrapper<Song>().eq("status", 0)));
+
+        // 1. 获取 MySQL 真实统计数据
+        stats.put("totalUser", userMapper.selectCount(null));
+        stats.put("totalSong", songMapper.selectCount(null));
+
+        // 2. 获取待处理举报数 (状态为 0)
+        QueryWrapper<Report> reportWrapper = new QueryWrapper<>();
+        reportWrapper.eq("status", 0);
+        stats.put("pendingReport", reportMapper.selectCount(reportWrapper));
+
+        // 3. 获取近 7 日趋势数据 (建议按举报量或用户增长)
+        // 这里以“近7日新增举报”为例，展示社区动态
+        List<Map<String, Object>> trend = reportMapper.selectLast7DaysTrend();
+        stats.put("trend", trend);
+
         return stats;
     }
 

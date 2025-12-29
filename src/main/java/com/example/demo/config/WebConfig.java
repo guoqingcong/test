@@ -32,19 +32,19 @@ public class WebConfig implements WebMvcConfigurer {
                         // 管理员登录相关
                         "/admin/auth/login",
                         "/admin/auth/create-test",
-                        "/admin/album",
-                        "/admin/album/**",
+//                        "/admin/album",
+//                        "/admin/album/**",
 
                         // 公共资源
                         "/common/upload",
                         "/files/**",
-                        "/error",
+                        "/error"
 
                         // C端不需要登录的接口
-                        "/api/client/home",
-                        "/api/client/song/**", // 注意：如果详情页需要判断是否收藏，这里可能也要调整，暂且放行
-                        "/api/client/songs",
-                        "/api/client/songs/rank" // 将排行榜接口加入白名单
+//                        "/api/client/home"
+//                        "/api/client/song/**", // 注意：如果详情页需要判断是否收藏，这里可能也要调整，暂且放行
+//                        "/api/client/songs",
+//                        "/api/client/songs/rank" // 将排行榜接口加入白名单
                 );
     }
 

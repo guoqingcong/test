@@ -124,14 +124,23 @@ public class ClientSearchServiceImpl implements SearchService {
     }
 
     private IPage<Playlist> searchPlaylists(String keyword, int page, int size) {
-        return playlistMapper.selectPage(new Page<>(page, size),
-                new QueryWrapper<Playlist>().like("title", keyword)
-                        .or().like("tags", keyword));
+        return playlistMapper.selectPlaylistWithUserName(new Page<>(page, size), keyword);
     }
 
     private IPage<User> searchUsers(String keyword, int page, int size) {
-        return userMapper.selectPage(new Page<>(page, size),
+        // 1. 先正常查询分页数据
+        IPage<User> userPage = userMapper.selectPage(new Page<>(page, size),
                 new QueryWrapper<User>().like("nickname", keyword));
+
+        // 2. 遍历分页结果，手动置空密码（关键步骤）
+        if (userPage.getRecords() != null && !userPage.getRecords().isEmpty()) {
+            userPage.getRecords().forEach(user -> {
+                user.setPassword(null); // 置为null 或 user.setPassword("");
+            });
+        }
+
+        // 3. 返回置空密码后的分页对象
+        return userPage;
     }
 
     // ================= 2. 搜索建议分函数实现 =================

@@ -16,6 +16,14 @@ spring:
       password: yuanshuo1.
       timeout: 3000ms
 
+    mongodb:
+      host: 47.120.53.233
+      port: 27017
+      database: music_db
+      username: MusicAdmin
+      password: Music1314
+      authentication-database: admin
+
   servlet:
     multipart:
       max-file-size: 150MB

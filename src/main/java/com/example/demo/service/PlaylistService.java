@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.example.demo.entity.Playlist;
+import com.example.demo.utils.Result;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -27,7 +28,7 @@ public interface PlaylistService extends IService<Playlist> {
     void addSongToPlaylist(Long playlistId, Long songId, Long userId);
 
     // 4. 获取歌单详情（包含歌曲）
-    Map<String, Object> getPlaylistDetail(Long playlistId);
+    Map<String, Object> getPlaylistDetail(Long playlistId, Long currentUid);
 
     /**
      * 更新歌单信息 (标题、封面、简介)
@@ -63,4 +64,9 @@ public interface PlaylistService extends IService<Playlist> {
     Page<Playlist> search(Integer page, Integer size, String paramsJson, String sort);
 
     List<Playlist> getRecommendPlaylists(Integer limit);
+
+
+    @Transactional
+    Result<String> collectPlaylist(Long playlistId, Long uid);
+    List<Playlist> getCollectedPlaylists(Long userId) ;
 }
